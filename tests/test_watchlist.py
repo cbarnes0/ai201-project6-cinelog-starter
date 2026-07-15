@@ -80,6 +80,16 @@ def test_add_to_watchlist_creates_entry(app, sample_user, sample_film):
             user_id=sample_user, film_id=sample_film
         ).first()
         assert in_db is not None
+        assert in_db.public is False  # defaults to private; see Comment 4
+
+
+def test_add_to_watchlist_explicit_public_overrides_default(app, sample_user, sample_film):
+    """
+    Passing public=True explicitly should override the private default.
+    """
+    with app.app_context():
+        entry = add_to_watchlist(user_id=sample_user, film_id=sample_film, public=True)
+        assert entry.public is True
 
 
 # ── Deduplication ────────────────────────────────────────────────────────────

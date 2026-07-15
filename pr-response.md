@@ -43,6 +43,30 @@ For anyone using this as a reference: if you're completing this assignment yours
 
 **How I verified no conflict remains:** `git status` after `git add` + `git rebase --continue` showed a clean rebase with no remaining conflict markers, and `git log --oneline --graph origin/main..HEAD` confirms a fully linear history with no merge commits. I ran the full test suite (`pytest -q`, 7/7 passing) and then manually exercised the fixed code path end-to-end in a throwaway script: created a user and two films (confirming `Film.id` is now a UUID string), added both to the watchlist via `add_to_watchlist()`, and called `get_watchlist()` to confirm it returns both films correctly sorted alphabetically with `public: false` — which would have failed loudly (`AttributeError`) before the relationship fix. Also re-ran `python -c "from app import create_app; create_app()"` to confirm the app factory still boots and registers all routes.
 
+## Commit History
+
+`git log --oneline` on `feature/watchlist`, rewritten via `git rebase -i` into 13 conventional commits with no merge commits:
+
+![git log --oneline showing 13 conventional commits with no merge commits](git-log-screenshot.png)
+
+Text version for accessibility/searchability:
+
+```
+17464e3 docs: add PR response doc with review responses and design decisions
+32f2b51 test: add test for explicit public visibility override
+f3acb50 feat: add public visibility toggle param to add_to_watchlist
+3a33206 test: add edge case for per-user watchlist dedup scoping
+92afa6e test: add tests for remove_from_watchlist
+3fddb54 feat: add remove_from_watchlist service function and DELETE endpoint
+0083532 fix: default new watchlist entries to private (public=False)
+d5d8f5b fix: update WatchlistEntry film_id to UUID after main branch refactor
+3f0eddf test: add tests for add_to_watchlist happy path, dedup, and nonexistent film
+a4cd71d fix: add deduplication check to add_to_watchlist
+a9fd1ad fix: rename save_to_watchlist to add_to_watchlist per naming convention
+2d36a29 fix: update film retrieval method to use db.session.get in collection and watchlist services
+c0131f6 feat: add watchlist model and add_to_watchlist endpoint
+```
+
 ## Stretch Features
 
 **`remove_from_watchlist()`:** Added to `services/watchlist_service.py`, mirroring `remove_from_collection()` exactly — a `NotInWatchlistError` exception (parallel to `NotInCollectionError`), a query for the existing entry, a 404-style raise if it's missing, otherwise delete and commit. Wired up as `DELETE /watchlist/<user_id>/remove` in `routes/watchlist/watchlist.py`, matching the request/response shape of `DELETE /collection/<user_id>/remove`. Covered by `test_remove_from_watchlist_deletes_entry` and `test_remove_from_watchlist_not_present_raises` in `tests/test_watchlist.py`. Verified with the full test suite and a manual end-to-end `test_client()` script exercising add → view → remove → remove-again (confirms the 404 on the second remove).

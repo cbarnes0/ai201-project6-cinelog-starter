@@ -43,6 +43,16 @@ def sample_user(app):
 
 
 @pytest.fixture
+def other_user(app):
+    """A second, distinct user to use in tests."""
+    with app.app_context():
+        user = User(username="otheruser", email="other@example.com")
+        db.session.add(user)
+        db.session.commit()
+        return user.id
+
+
+@pytest.fixture
 def sample_film(app):
     """A film to use in tests."""
     with app.app_context():
@@ -132,3 +142,27 @@ def test_remove_from_watchlist_not_present_raises(app, sample_user, sample_film)
     with app.app_context():
         with pytest.raises(NotInWatchlistError):
             remove_from_watchlist(user_id=sample_user, film_id=sample_film)
+
+
+# ── Dedup is scoped per user ──────────────────────────────────────────────────
+
+def test_add_to_watchlist_same_film_different_users_both_succeed(
+    app, sample_user, other_user, sample_film
+):
+    """
+    Two different users adding the same film to their own watchlists should
+    both succeed — the dedup check in Comment 2 must be scoped by
+    (user_id, film_id) together, not by film_id alone. This is the case that
+    would silently break if the existing-entry query only filtered on
+    film_id: the second user's add would be wrongly rejected as a duplicate
+    even though it's their first time adding it.
+    """
+    with app.app_context():
+        entry_1 = add_to_watchlist(user_id=sample_user, film_id=sample_film)
+        entry_2 = add_to_watchlist(user_id=other_user, film_id=sample_film)
+
+        assert entry_1.user_id != entry_2.user_id
+        assert entry_1.film_id == entry_2.film_id
+
+        count = WatchlistEntry.query.filter_by(film_id=sample_film).count()
+        assert count == 2
